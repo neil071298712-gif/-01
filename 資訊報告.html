@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>斜拋萬能解：詳解＋軌跡圖</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #e0f7fa, #f1f8e9);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+    .container {
+      background: white;
+      padding: 2rem;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      width: 90%;
+      max-width: 800px;
+    }
+    label, input, select, button {
+      font-size: 1rem;
+      display: block;
+      margin-top: 1rem;
+      width: 100%;
+    }
+    #results {
+      background: #f0f4c3;
+      margin-top: 2rem;
+      padding: 1rem;
+      border-radius: 8px;
+    }
+    canvas {
+      margin-top: 2rem;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>斜拋萬能解：詳解＋軌跡圖</h1>
+    <label for="mode">選擇模式：</label>
+    <select id="mode" onchange="switchMode()">
+      <option value="standard">標準模式（v, θ, h → 其他）</option>
+      <option value="reverse">反推模式（R, θ, h → 其他）</option>
+    </select>
+    <div id="inputs"></div>
+    <button onclick="calculate()">計算</button>
+    <div id="results"></div>
+    <canvas id="trajectory" width="600" height="300"></canvas>
+  </div>
+  <script>
+    function switchMode() {
+      const mode = document.getElementById('mode').value;
+      const inputs = document.getElementById('inputs');
+      if (mode === 'standard') {
+        inputs.innerHTML = `
+          <label>初速度 v (m/s):</label>
+          <input id="velocity" type="text">
+          <label>角度 θ (度):</label>
+          <input id="angle" type="text">
+          <label>初始高度 h (m):</label>
+          <input id="height" type="text">
+        `;
+      } else {
+        inputs.innerHTML = `
+          <label>水平射程 R (m):</label>
+          <input id="range" type="text">
+          <label>角度 θ (度):</label>
+          <input id="angle" type="text">
+          <label>初始高度 h (m):</label>
+          <input id="height" type="text">
+        `;
+      }
+    }
+
+    function isNum(x){return !isNaN(parseFloat(x));}
+
+    function calculate(){
+      const mode=document.getElementById('mode').value;
+      const g=9.8;
+      const results=document.getElementById('results');
+      const ctx=document.getElementById('trajectory').getContext('2d');
+      results.innerHTML="";
+      if(window.myChart){window.myChart.destroy();}
+
+      if(mode==='standard'){
+        const vStr=document.getElementById('velocity').value;
+        const aStr=document.getElementById('angle').value;
+        const hStr=document.getElementById('height').value;
+        if(!isNum(vStr)||!isNum(aStr)||!isNum(hStr)){
+          results.innerHTML=`<p>符號解：\\(R=v\\cos\\theta\\left(\\frac{v\\sin\\theta}{g}+\\sqrt{\\frac{2h+\\frac{v^2\\sin^2\\theta}{g}}{g}}\\right)\\)</p>`;
+          MathJax.typesetPromise();
+          return;
+        }
+        const v=parseFloat(vStr),a=parseFloat(aStr),h=parseFloat(hStr);
+        const θ=a*Math.PI/180;
+        const vx=v*Math.cos(θ),vy=v*Math.sin(θ);
+        const H=h+(vy*vy)/(2*g);
+        const tup=vy/g,tdown=Math.sqrt(2*H/g);
+        const T=tup+tdown;
+        const R=vx*T;
+
+        results.innerHTML=`<h3>詳解</h3>
+        <p>\\(v_x=${vx.toFixed(2)}\\text{ m/s},\\quad v_y=${vy.toFixed(2)}\\text{ m/s}\\)</p>
+        <p>\\(H=h+\\frac{v_y^2}{2g}=${H.toFixed(2)}\\text{ m}\\)</p>
+        <p>\\(t_{up}=\\frac{v_y}{g}=${tup.toFixed(2)}\\text{ s},\\quad t_{down}=\\sqrt{\\frac{2H}{g}}=${tdown.toFixed(2)}\\text{ s}\\)</p>
+        <p>\\(T=t_{up}+t_{down}=${T.toFixed(2)}\\text{ s}\\)</p>
+        <p>\\(R=v_xT=${R.toFixed(2)}\\text{ m}\\)</p>`;
+        MathJax.typesetPromise();
+
+        const x=[],y=[];
+        for(let i=0;i<=100;i++){
+          const t=T*i/100;
+          x.push(vx*t);
+          y.push(h+vy*t-0.5*g*t*t);
+        }
+        window.myChart=new Chart(ctx,{
+          type:'line',
+          data:{labels:x,datasets:[{label:'拋物線軌跡',data:y,borderColor:'#00796b',fill:false,tension:0}]},
+          options:{scales:{x:{title:{display:true,text:'水平距離 (m)'}},y:{title:{display:true,text:'垂直高度 (m)'}}}}
+        });
+      }
+      else{
+        const RStr=document.getElementById('range').value;
+        const aStr=document.getElementById('angle').value;
+        const hStr=document.getElementById('height').value;
+        if(!isNum(RStr)||!isNum(aStr)||!isNum(hStr)){
+          results.innerHTML=`<p>符號解：\\(v=\\frac{R}{\\cos\\theta}\\sqrt{\\frac{g}{2(h+R\\tan\\theta)}}\\)</p>`;
+          MathJax.typesetPromise();
+          return;
+        }
+        const R=parseFloat(RStr),a=parseFloat(aStr),h=parseFloat(hStr);
+        const θ=a*Math.PI/180;
+        let v=10;
+        for(let i=0;i<20;i++){
+          const vy=v*Math.sin(θ),vx=v*Math.cos(θ);
+          const H=h+(vy*vy)/(2*g);
+          const tup=vy/g,tdown=Math.sqrt(2*H/g);
+          const T=tup+tdown;
+          const Rc=vx*T;
+          v+=(R-Rc)*0.1;
+        }
+        const vy=v*Math.sin(θ),vx=v*Math.cos(θ);
+        const H=h+(vy*vy)/(2*g);
+        const tup=vy/g,tdown=Math.sqrt(2*H/g);
+        const T=tup+tdown;
+
+        results.innerHTML=`<h3>反推詳解</h3>
+        <p>\\(v=${v.toFixed(2)}\\text{ m/s}\\)</p>
+        <p>\\(H=${H.toFixed(2)}\\text{ m},\\quad T=${T.toFixed(2)}\\text{ s}\\)</p>`;
+        MathJax.typesetPromise();
+
+        const x=[],y=[];
+        for(let i=0;i<=100;i++){
+          const t=T*i/100;
+          x.push(vx*t);
+          y.push(h+vy*t-0.5*g*t*t);
+        }
+        window.myChart=new Chart(ctx,{
+          type:'line',
+          data:{labels:x,datasets:[{label:'拋物線軌跡',data:y,borderColor:'#d84315',fill:false,tension:0}]},
+          options:{scales:{x:{title:{display:true,text:'水平距離 (m)'}},y:{title:{display:true,text:'垂直高度 (m)'}}}}
+        });
+      }
+    }
+    switchMode();
+  </script>
+</body>
+</html>
